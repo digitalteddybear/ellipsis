@@ -1,0 +1,60 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-blueprint: #0c0c0e;
+  --accent-cyan: #00FFFF;
+  --accent-cyan-dim: #008F8F;
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --border-dim: rgba(255, 255, 255, 0.1);
+  --border-cyan: rgba(0, 255, 255, 0.3);
+}
+
+body {
+  color: var(--text-primary);
+  background: var(--bg-blueprint);
+  font-family: 'Inter', sans-serif;
+  /* Ensure font is available or fallback */
+}
+
+.bg-grid-pattern {
+  background-image: url('/grid-pattern.svg');
+  background-size: 20px 20px;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .glass-panel {
+    @apply backdrop-blur-md border border-white/10 rounded-lg;
+    background-color: rgba(12, 12, 14, 0.5);
+    /* Fallback/Custom for bg-cyber-gray */
+  }
+
+  .neon-border {
+    @apply border border-cyan-500/50 shadow-neon;
+  }
+}

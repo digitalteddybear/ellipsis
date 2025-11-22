@@ -1,0 +1,61 @@
+CUSTOM LLM DASHBOARD – PLATFORM OVERVIEW
+=======================================
+
+1. TECH STACK SNAPSHOT
+----------------------
+Backend:
+- FastAPI application (`backend/main.py`) with modular router (`backend/api.py`) and CORS middleware.
+- SQLAlchemy ORM models (`backend/models.py`) backed by SQLite running at `sqlite:///./data/app.db`, persisted via the `llm_dashboard_data` Docker volume.
+- Pydantic schemas for request/response typing plus pytest-based API smoke tests (`backend/tests`).
+- Python 3.11 slim image packaged via `backend/Dockerfile` and orchestrated through Docker Compose.
+
+Frontend:
+- Next.js 14.2.3 (App Router) with React 18.2, TypeScript 5, and Tailwind CSS 3.4 (`frontend/app`, `frontend/components`, `tailwind.config.ts`).
+- UI primitives: `lucide-react`, `framer-motion`, `clsx`, and `tailwind-merge`.
+- Production Docker image built from `frontend/Dockerfile` using the Next standalone output.
+
+Infrastructure & Tooling:
+- `.env` / `.env.example` manage configuration for both services and are loaded through `env_file` entries in `docker-compose.yml`.
+- `docker compose up --build` builds both images, mounts the DB volume, and exposes ports 8000 (API) and 3000 (UI).
+- `start_dev.sh` remains for host-native development but Docker is the primary execution path.
+
+2. SECURITY & INTEGRITY CONTROLS
+--------------------------------
+Controls currently in effect (details captured in `walkthrough.md`):
+- **Secret Management**: All sensitive values (DB URL, API key, exposed frontend config) live in `.env`; `.env.example` documents required keys and `.gitignore` prevents accidental commits.
+- **Database Persistence & Isolation**: Backend writes to `/app/data/app.db`, which maps to the named Docker volume so data survives rebuilds. `backend/database.py` hard-errors if `DATABASE_URL` is missing, preventing silent fallbacks.
+- **Automated Seeding**: FastAPI startup hook inserts the default `AGENT-01` record with model metadata, ensuring the UI can form sessions immediately after boot.
+- **API Authentication & CORS**: Every router endpoint depends on the `X-API-Key` header; allowed origins are restricted via the `ALLOWED_ORIGINS` env value.
+- **Validation & Error Handling**: CRUD helpers raise `ValueError` when related records are missing and the global exception handler emits consistent 400 responses instead of leaking stack traces.
+- **Testing Harness**: `backend/tests/conftest.py` configures `sys.path` and env vars so pytest can run inside containers with an isolated SQLite file.
+- **Container Integrity**: Docker Compose now runs the built images directly (no bind mounts), preventing host files from overwriting production artifacts at runtime.
+
+3. CURRENT FUNCTIONAL BEHAVIOR
+------------------------------
+- **Context Management**: The frontend `ContextManager` component loads context layers from `/api/context-layers` (with API key) and renders type-badged cards. CRUD endpoints in `backend/api.py` back these operations.
+- **Agent Console**: On mount, `AgentConsole` creates a session for `AGENT-01`, accepts user messages, posts them to `/api/sessions/{id}/messages`, and refreshes the session history. Responses are currently placeholders pending integration with a real LLM back-end.
+- **Session & Message APIs**: `backend/crud.py` enforces that sessions reference valid agents and that messages reference valid sessions; FastAPI routes return 404s for nonexistent resources.
+- **Data Lifecycle**: Because the DB lives in a Docker volume, context layers, agents, sessions, and messages persist after `docker compose down && up --build`.
+- **Local Development**: `start_dev.sh` can still spin up auto-reload processes, but the recommended workflow is Docker, which respects the encrypted env vars and seeded data.
+
+4. WALKTHROUGH HIGHLIGHTS (`walkthrough.md`)
+-------------------------------------------
+- **Environment Variable Security**: Introduced `.env`/`.env.example`, updated `.gitignore`, and migrated Compose services to `env_file` usage. Verified by inspecting `.env` contents.
+- **Database Persistence**: Added the `llm_dashboard_data` volume plus `/app/data` directory creation. Confirmed persisted `app.db` via `docker compose exec backend ls -l /app/data`.
+- **Database Seeding**: Startup hook seeds `AGENT-01`; verification log snippet and `curl` output are documented.
+- **Error Handling**: Added global `ValueError` handler returning JSON 400 responses.
+- **Test Infrastructure**: Created `backend/tests/conftest.py` to configure paths/envs for pytest (note: follow-up planned to add auth headers for remaining tests).
+- **Verification Section**: Includes command examples for env files, persistence, seeding, auth enforcement, and pytest run (with note about expected auth failures until tests fully updated).
+
+5. IMPLEMENTATION PLAN SNAPSHOT (`implementation_plan.md`)
+----------------------------------------------------------
+- **Goal**: Resolve security/integrity findings prior to new features.
+- **User Review Alerts**: Requires local `.env` creation and acknowledges the DB move to Docker volumes.
+- **Planned Changes**: Enumerates edits to `.env.example`, `docker-compose.yml`, backend seeding/error handling/CRUD validation, and pytest configuration.
+- **Verification Plan**: Specifies automated pytest runs plus manual validation for persistence, API auth, and agent seeding after `docker compose` rebuilds.
+
+6. NEXT ACTIONS & REFERENCES
+----------------------------
+- For devs: copy `.env.example` to `.env`, set unique API keys, and run `docker compose up --build`.
+- For QA: execute `docker compose exec backend pytest` once remaining tests include API headers.
+- Documentation sources: `docs/project_overview.txt` (this file), `.env.example`, `walkthrough.md`, and `implementation_plan.md`.
